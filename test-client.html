@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChatPoll Simple - Test Client</title>
+  <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #f0f2f5;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    #loginScreen {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+
+    .login-box {
+      background: white;
+      padding: 40px;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      text-align: center;
+    }
+
+    .login-box h1 {
+      margin-bottom: 20px;
+      color: #1877f2;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px;
+      margin: 10px 0;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      font-size: 16px;
+    }
+
+    button {
+      width: 100%;
+      padding: 12px;
+      background: #1877f2;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      font-size: 16px;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
+    button:hover {
+      background: #166fe5;
+    }
+
+    #chatScreen {
+      display: none;
+    }
+
+    .header {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 250px 1fr 350px;
+      gap: 20px;
+    }
+
+    .panel {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    h2 {
+      margin-bottom: 15px;
+      color: #333;
+      font-size: 18px;
+    }
+
+    #usersList {
+      list-style: none;
+    }
+
+    #usersList li {
+      padding: 8px;
+      margin: 5px 0;
+      background: #f0f2f5;
+      border-radius: 5px;
+    }
+
+    #messagesContainer {
+      height: 400px;
+      overflow-y: auto;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      padding: 15px;
+      margin-bottom: 10px;
+      background: #fafafa;
+    }
+
+    .message {
+      margin: 10px 0;
+      padding: 10px;
+      background: white;
+      border-radius: 5px;
+      border-left: 3px solid #1877f2;
+    }
+
+    .message strong {
+      color: #1877f2;
+    }
+
+    .message-input {
+      display: flex;
+      gap: 10px;
+    }
+
+    .message-input input {
+      flex: 1;
+      margin: 0;
+    }
+
+    .message-input button {
+      width: auto;
+      padding: 12px 24px;
+      margin: 0;
+    }
+
+    .poll {
+      background: #f8f9fa;
+      padding: 15px;
+      border-radius: 5px;
+      margin: 15px 0;
+      border-left: 4px solid #28a745;
+    }
+
+    .poll h3 {
+      margin-bottom: 10px;
+      color: #333;
+    }
+
+    .poll-option {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px;
+      margin: 5px 0;
+      background: white;
+      border-radius: 3px;
+    }
+
+    .poll-option button {
+      width: auto;
+      padding: 6px 15px;
+      margin: 0;
+      background: #28a745;
+    }
+
+    .poll-option button:hover {
+      background: #218838;
+    }
+
+    .poll-creator {
+      font-size: 12px;
+      color: #666;
+      margin-bottom: 10px;
+    }
+
+    .create-poll {
+      background: #f8f9fa;
+      padding: 15px;
+      border-radius: 5px;
+      margin-top: 20px;
+    }
+
+    .create-poll input {
+      margin: 5px 0;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Login Screen -->
+  <div id="loginScreen">
+    <div class="login-box">
+      <h1>💬 ChatPoll Simple</h1>
+      <p style="margin-bottom: 20px; color: #666;">Enter your username to join</p>
+      <input id="usernameInput" type="text" placeholder="Your username"
+        onkeypress="if(event.key==='Enter') joinChat()" />
+      <button onclick="joinChat()">Join Chat</button>
+    </div>
+  </div>
+
+  <!-- Chat Screen -->
+  <div id="chatScreen">
+    <div class="container">
+      <!-- Header -->
+      <div class="header">
+        <h1>💬 ChatPoll Simple</h1>
+        <p>Welcome, <strong id="currentUsername"></strong>!</p>
+      </div>
+
+      <!-- Main Grid -->
+      <div class="grid">
+        <!-- Online Users -->
+        <div class="panel">
+          <h2>👥 Online Users (<span id="userCount">0</span>)</h2>
+          <ul id="usersList"></ul>
+        </div>
+
+        <!-- Chat Messages -->
+        <div class="panel">
+          <h2>💬 Chat Messages</h2>
+          <div id="messagesContainer"></div>
+          <div class="message-input">
+            <input id="messageInput" type="text" placeholder="Type a message..."
+              onkeypress="if(event.key==='Enter') sendMessage()" />
+            <button onclick="sendMessage()">Send</button>
+          </div>
+        </div>
+
+        <!-- Polls -->
+        <div class="panel">
+          <h2>📊 Polls</h2>
+          <div id="pollsContainer" style="max-height: 400px; overflow-y: auto;"></div>
+
+          <div class="create-poll">
+            <h3>Create Poll</h3>
+            <input id="pollQuestion" type="text" placeholder="Question?" />
+            <input id="option1" type="text" placeholder="Option 1" />
+            <input id="option2" type="text" placeholder="Option 2" />
+            <input id="option3" type="text" placeholder="Option 3 (optional)" />
+            <input id="option4" type="text" placeholder="Option 4 (optional)" />
+            <button onclick="createPoll()">Create Poll</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let socket;
+    let currentUsername = '';
+
+    // Join Chat
+    function joinChat() {
+      const username = document.getElementById('usernameInput').value.trim();
+
+      if (!username) {
+        alert('Please enter a username');
+        return;
+      }
+
+      currentUsername = username;
+
+      // Connect to WebSocket server
+      socket = io('http://localhost:3000');
+
+      socket.on('connect', () => {
+        console.log('✅ Connected to server');
+
+        // Join the chat
+        socket.emit('join', { username: currentUsername });
+
+        // Switch screens
+        document.getElementById('loginScreen').style.display = 'none';
+        document.getElementById('chatScreen').style.display = 'block';
+        document.getElementById('currentUsername').textContent = currentUsername;
+
+        // Load initial data
+        socket.emit('get_messages');
+        socket.emit('get_polls');
+        socket.emit('get_online_users');
+      });
+
+      // Listen for events
+      setupSocketListeners();
+    }
+
+    function setupSocketListeners() {
+      // New message
+      socket.on('new_message', (msg) => {
+        addMessage(msg);
+      });
+
+      // New poll
+      socket.on('new_poll', (poll) => {
+        addPoll(poll);
+      });
+
+      // Poll updated
+      socket.on('poll_updated', (data) => {
+        updatePoll(data);
+      });
+
+      // Online users
+      socket.on('online_users', (users) => {
+        updateUsersList(users);
+      });
+
+      // Message history
+      socket.on('get_messages', (messages) => {
+        document.getElementById('messagesContainer').innerHTML = '';
+        messages.forEach(msg => addMessage(msg));
+      });
+
+      // Poll history
+      socket.on('get_polls', (polls) => {
+        document.getElementById('pollsContainer').innerHTML = '';
+        polls.forEach(poll => addPoll(poll));
+      });
+
+      // Online users list
+      socket.on('get_online_users', (users) => {
+        updateUsersList(users);
+      });
+
+      // Connection error
+      socket.on('connect_error', (error) => {
+        console.error('Connection error:', error);
+        alert('Failed to connect to server. Please check if the server is running.');
+      });
+    }
+
+    // Send Message
+    function sendMessage() {
+      const content = document.getElementById('messageInput').value.trim();
+
+      if (!content) return;
+
+      socket.emit('send_message', {
+        username: currentUsername,
+        content
+      });
+
+      document.getElementById('messageInput').value = '';
+    }
+
+    // Create Poll
+    function createPoll() {
+      const question = document.getElementById('pollQuestion').value.trim();
+      const options = [
+        document.getElementById('option1').value.trim(),
+        document.getElementById('option2').value.trim(),
+        document.getElementById('option3').value.trim(),
+        document.getElementById('option4').value.trim(),
+      ].filter(opt => opt);
+
+      if (!question) {
+        alert('Please enter a question');
+        return;
+      }
+
+      if (options.length < 2) {
+        alert('Please enter at least 2 options');
+        return;
+      }
+
+      socket.emit('create_poll', {
+        question,
+        options,
+        username: currentUsername,
+      });
+
+      // Clear inputs
+      document.getElementById('pollQuestion').value = '';
+      document.getElementById('option1').value = '';
+      document.getElementById('option2').value = '';
+      document.getElementById('option3').value = '';
+      document.getElementById('option4').value = '';
+    }
+
+    // Vote on Poll
+    function vote(pollId, optionIndex) {
+      socket.emit('vote', {
+        pollId,
+        username: currentUsername,
+        optionIndex,
+      });
+    }
+
+    // UI Functions
+    function addMessage(msg) {
+      const container = document.getElementById('messagesContainer');
+      const div = document.createElement('div');
+      div.className = 'message';
+      div.innerHTML = `<strong>${msg.username}:</strong> ${msg.content}`;
+      container.appendChild(div);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function addPoll(poll) {
+      const container = document.getElementById('pollsContainer');
+      const div = document.createElement('div');
+      div.className = 'poll';
+      div.id = `poll-${poll.id}`;
+
+      div.innerHTML = `
+        <h3>${poll.question}</h3>
+        <div class="poll-creator">Created by: ${poll.createdBy}</div>
+        <div id="poll-options-${poll.id}">
+          ${poll.options.map((opt, idx) => `
+            <div class="poll-option">
+              <span>${opt.text} - ${opt.votes} votes</span>
+              <button onclick="vote(${poll.id}, ${idx})">Vote</button>
+            </div>
+          `).join('')}
+        </div>
+        <div style="margin-top: 10px; font-size: 14px; color: #666;">
+          Total votes: <span id="poll-total-${poll.id}">${poll.totalVotes}</span>
+        </div>
+      `;
+
+      container.insertBefore(div, container.firstChild);
+    }
+
+    function updatePoll(data) {
+      const optionsDiv = document.getElementById(`poll-options-${data.pollId}`);
+      const totalSpan = document.getElementById(`poll-total-${data.pollId}`);
+
+      if (optionsDiv) {
+        optionsDiv.innerHTML = data.options.map((opt, idx) => `
+          <div class="poll-option">
+            <span>${opt.text} - ${opt.votes} votes</span>
+            <button onclick="vote(${data.pollId}, ${idx})">Vote</button>
+          </div>
+        `).join('');
+      }
+
+      if (totalSpan) {
+        totalSpan.textContent = data.totalVotes;
+      }
+    }
+
+    function updateUsersList(users) {
+      const ul = document.getElementById('usersList');
+      const count = document.getElementById('userCount');
+
+      ul.innerHTML = users.map(user => `<li>👤 ${user}</li>`).join('');
+      count.textContent = users.length;
+    }
+  </script>
+</body>
+
+</html>

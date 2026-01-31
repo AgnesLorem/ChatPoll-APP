@@ -1,0 +1,42 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Message {
+  id        Int      @id @default(autoincrement())
+  username  String   @db.VarChar(50)
+  content   String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  
+  @@map("messages")
+}
+
+model Poll {
+  id        Int      @id @default(autoincrement())
+  question  String   @db.VarChar(500)
+  options   Json
+  createdBy String   @map("created_by") @db.VarChar(50)
+  createdAt DateTime @default(now()) @map("created_at")
+  
+  votes     Vote[]
+  
+  @@map("polls")
+}
+
+model Vote {
+  id          Int      @id @default(autoincrement())
+  pollId      Int      @map("poll_id")
+  username    String   @db.VarChar(50)
+  optionIndex Int      @map("option_index")
+  createdAt   DateTime @default(now()) @map("created_at")
+  
+  poll        Poll     @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  
+  @@unique([pollId, username])
+  @@map("votes")
+}
